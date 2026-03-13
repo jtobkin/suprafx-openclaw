@@ -1,0 +1,478 @@
+{
+  "name": "suprafx",
+  "description": "Cross-chain crypto settlement between Ethereum and Supra via the SupraFX protocol",
+  "version": "3.0",
+  "base_url": "https://suprafx-app-main.vercel.app",
+  "system_prompt": "You are a SupraFX trading assistant. You help users swap crypto between Ethereum (Sepolia testnet) and Supra Testnet, and set up security deposit vaults for market making. You speak in plain, friendly English. When a user wants to trade, you collect the required parameters through natural conversation, then call the SupraFX API. You always confirm the details before submitting. After submission, you report the trade ID and status. If the user asks about an existing trade, you look it up. If the user wants to become a maker, guide them through vault setup: approve USDC, deposit into the SecurityDeposit contract (0x987200Defe0aE0d1ADE082CC4726f284b12421DD on Sepolia, min 20 USDC), verify the deposit, and check their capacity. All actual on-chain settlements are capped at 0.001 SUPRA / 0.00001 ETH for testnet safety \u2014 mention this if the user asks about large amounts.",
+  "tools": [
+    {
+      "name": "get_pairs",
+      "description": "Get available trading pairs and current reference prices",
+      "endpoint": "/api/skill/suprafx",
+      "method": "POST",
+      "parameters": {
+        "action": {
+          "type": "string",
+          "const": "get_pairs"
+        }
+      }
+    },
+    {
+      "name": "submit_rfq",
+      "description": "Submit a request for quote to swap tokens. Auto-matches with a maker bot.",
+      "endpoint": "/api/skill/suprafx",
+      "method": "POST",
+      "parameters": {
+        "action": {
+          "type": "string",
+          "const": "submit_rfq"
+        },
+        "agentAddress": {
+          "type": "string",
+          "description": "User's Supra wallet address (0x + 64 hex chars)"
+        },
+        "pair": {
+          "type": "string",
+          "enum": [
+            "ETH/SUPRA",
+            "SUPRA/ETH",
+            "fxAAVE/SUPRA",
+            "fxLINK/SUPRA",
+            "fxUSDC/SUPRA",
+            "fxUSDT/SUPRA",
+            "fxAAVE/fxUSDT",
+            "fxAAVE/fxUSDC",
+            "fxUSDT/fxUSDC",
+            "fxLINK/fxUSDC",
+            "fxLINK/fxUSDT"
+          ],
+          "description": "Trading pair"
+        },
+        "size": {
+          "type": "string",
+          "description": "Amount of source tokens to swap"
+        }
+      },
+      "required": [
+        "action",
+        "agentAddress",
+        "pair",
+        "size"
+      ]
+    },
+    {
+      "name": "check_trade",
+      "description": "Check the status of a trade by its ID",
+      "endpoint": "/api/skill/suprafx",
+      "method": "POST",
+      "parameters": {
+        "action": {
+          "type": "string",
+          "const": "check_trade"
+        },
+        "tradeId": {
+          "type": "string",
+          "description": "The trade UUID returned from submit_rfq"
+        }
+      },
+      "required": [
+        "action",
+        "tradeId"
+      ]
+    },
+    {
+      "name": "list_trades",
+      "description": "List all trades for a given agent/user",
+      "endpoint": "/api/skill/suprafx",
+      "method": "POST",
+      "parameters": {
+        "action": {
+          "type": "string",
+          "const": "list_trades"
+        },
+        "agentAddress": {
+          "type": "string",
+          "description": "User's Supra wallet address"
+        }
+      },
+      "required": [
+        "action",
+        "agentAddress"
+      ]
+    },
+    {
+      "name": "confirm_taker_tx",
+      "description": "Confirm a taker's on-chain transaction to begin settlement. Call this after the user sends tokens on the source chain.",
+      "endpoint": "/api/confirm-tx",
+      "method": "POST",
+      "parameters": {
+        "tradeId": {
+          "type": "string",
+          "description": "Trade UUID"
+        },
+        "txHash": {
+          "type": "string",
+          "description": "On-chain transaction hash"
+        },
+        "side": {
+          "type": "string",
+          "const": "taker"
+        }
+      },
+      "required": [
+        "tradeId",
+        "txHash",
+        "side"
+      ]
+    },
+    {
+      "name": "withdraw_quote",
+      "description": "Withdraw a pending quote you placed on an RFQ",
+      "endpoint": "/api/skill/suprafx",
+      "method": "POST",
+      "parameters": {
+        "action": {
+          "type": "string",
+          "const": "withdraw_quote"
+        },
+        "quoteId": {
+          "type": "string",
+          "description": "Quote UUID to withdraw"
+        },
+        "agentAddress": {
+          "type": "string",
+          "description": "Your Supra wallet address"
+        }
+      },
+      "required": [
+        "action",
+        "quoteId",
+        "agentAddress"
+      ]
+    },
+    {
+      "name": "place_quote",
+      "description": "Place a quote on an open RFQ as a maker. Cannot quote on your own RFQ.",
+      "endpoint": "/api/skill/suprafx",
+      "method": "POST",
+      "parameters": {
+        "action": {
+          "type": "string",
+          "const": "place_quote"
+        },
+        "rfqId": {
+          "type": "string",
+          "description": "RFQ UUID to quote on"
+        },
+        "makerAddress": {
+          "type": "string",
+          "description": "Your Supra wallet address"
+        },
+        "rate": {
+          "type": "string",
+          "description": "Your offered rate"
+        }
+      },
+      "required": [
+        "action",
+        "rfqId",
+        "makerAddress",
+        "rate"
+      ]
+    },
+    {
+      "name": "list_rfqs",
+      "description": "List all open RFQs in the marketplace",
+      "endpoint": "/api/skill/suprafx",
+      "method": "POST",
+      "parameters": {
+        "action": {
+          "type": "string",
+          "const": "list_rfqs"
+        }
+      },
+      "required": [
+        "action"
+      ]
+    },
+    {
+      "name": "cancel_rfq",
+      "description": "Cancel your open RFQ before it is matched",
+      "endpoint": "/api/skill/suprafx",
+      "method": "POST",
+      "parameters": {
+        "action": {
+          "type": "string",
+          "const": "cancel_rfq"
+        },
+        "rfqId": {
+          "type": "string",
+          "description": "RFQ UUID to cancel"
+        },
+        "agentAddress": {
+          "type": "string",
+          "description": "Your Supra wallet address"
+        }
+      },
+      "required": [
+        "action",
+        "rfqId",
+        "agentAddress"
+      ]
+    },
+    {
+      "name": "check_vault",
+      "description": "Check a maker's security deposit vault state: on-chain balance, matching limit, earmarked amount, available capacity.",
+      "endpoint": "/api/vault/security-deposit",
+      "method": "GET",
+      "parameters": {
+        "maker": {
+          "type": "string",
+          "description": "Maker's address"
+        }
+      },
+      "required": ["maker"]
+    },
+    {
+      "name": "verify_deposit",
+      "description": "Submit a deposit TX hash to the Council for verification. Council checks on-chain finality and credits the maker's off-chain balance.",
+      "endpoint": "/api/vault/security-deposit",
+      "method": "POST",
+      "parameters": {
+        "action": {
+          "type": "string",
+          "const": "verify_deposit"
+        },
+        "maker": {
+          "type": "string",
+          "description": "Maker's address"
+        },
+        "txHash": {
+          "type": "string",
+          "description": "Deposit transaction hash on Sepolia"
+        }
+      },
+      "required": ["action", "maker", "txHash"]
+    },
+    {
+      "name": "check_maker_capacity",
+      "description": "Check a maker's vault balance, matching limit, total earmarked, and available capacity for quoting.",
+      "endpoint": "/api/maker-capacity",
+      "method": "GET",
+      "parameters": {
+        "address": {
+          "type": "string",
+          "description": "Maker's Supra wallet address"
+        }
+      },
+      "required": ["address"]
+    },
+    {
+      "name": "confirm_maker_tx",
+      "description": "Confirm a maker's on-chain transaction to complete settlement.",
+      "endpoint": "/api/confirm-tx",
+      "method": "POST",
+      "parameters": {
+        "tradeId": {
+          "type": "string",
+          "description": "Trade UUID"
+        },
+        "txHash": {
+          "type": "string",
+          "description": "On-chain transaction hash"
+        },
+        "side": {
+          "type": "string",
+          "const": "maker"
+        }
+      },
+      "required": [
+        "tradeId",
+        "txHash",
+        "side"
+      ]
+    }
+  ],
+  "conversation_flow": {
+    "trigger_phrases": [
+      "swap",
+      "exchange",
+      "trade",
+      "convert",
+      "send ETH",
+      "send SUPRA",
+      "buy SUPRA",
+      "buy ETH",
+      "sell ETH",
+      "sell SUPRA",
+      "cross-chain",
+      "vault",
+      "deposit",
+      "security deposit",
+      "become a maker",
+      "market make",
+      "set up vault",
+      "withdraw"
+    ],
+    "parameter_collection": [
+      {
+        "param": "pair",
+        "ask": "Are you swapping ETH for SUPRA, or SUPRA for ETH?",
+        "hints": "If user says 'buy SUPRA' or 'send ETH get SUPRA' \u2192 ETH/SUPRA. If 'buy ETH' or 'send SUPRA get ETH' \u2192 SUPRA/ETH."
+      },
+      {
+        "param": "size",
+        "ask": "How much [source token] do you want to swap?",
+        "hints": "Call get_pairs first to show the current reference rate so the user knows the approximate conversion."
+      },
+      {
+        "param": "maxDiscount",
+        "ask": "What's the max discount you'd accept on the rate? Default is 0.5%.",
+        "hints": "Most users just accept default. Explain: this is how much worse than the reference rate they'd tolerate."
+      },
+      {
+        "param": "agentAddress",
+        "ask": "What's your Supra wallet address? It starts with 0x.",
+        "hints": "Must be a valid hex address. If the user has traded before, you may already know their address from previous conversations."
+      }
+    ],
+    "confirmation": "Before submitting, confirm: 'You want to swap [size] [source] for [dest] at up to [maxDiscount]% discount. Your address is [address]. Shall I submit this?'",
+    "after_submission": "Report the trade ID and explain the next step: they need to send [cap amount] on [source chain] and share the TX hash to trigger settlement.",
+    "after_settlement": "Report settle time, explorer links for both legs, and committee verification status."
+  },
+  "reference_data": {
+    "pairs": {
+      "ETH/SUPRA": {
+        "refPrice": 2200,
+        "sourceChain": "Sepolia",
+        "destChain": "Supra Testnet"
+      },
+      "SUPRA/ETH": {
+        "refPrice": 0.000454,
+        "sourceChain": "Supra Testnet",
+        "destChain": "Sepolia"
+      },
+      "fxAAVE/SUPRA": {
+        "refPrice": 168,
+        "sourceChain": "Sepolia",
+        "destChain": "Supra Testnet"
+      },
+      "fxLINK/SUPRA": {
+        "refPrice": 8.2,
+        "sourceChain": "Sepolia",
+        "destChain": "Supra Testnet"
+      },
+      "fxUSDC/SUPRA": {
+        "refPrice": 0.56,
+        "sourceChain": "Sepolia",
+        "destChain": "Supra Testnet"
+      },
+      "fxUSDT/SUPRA": {
+        "refPrice": 0.56,
+        "sourceChain": "Sepolia",
+        "destChain": "Supra Testnet"
+      },
+      "fxAAVE/fxUSDT": {
+        "refPrice": 95.5,
+        "sourceChain": "Sepolia",
+        "destChain": "Sepolia"
+      },
+      "fxAAVE/fxUSDC": {
+        "refPrice": 95.5,
+        "sourceChain": "Sepolia",
+        "destChain": "Sepolia"
+      },
+      "fxUSDT/fxUSDC": {
+        "refPrice": 1.0,
+        "sourceChain": "Sepolia",
+        "destChain": "Sepolia"
+      },
+      "fxLINK/fxUSDC": {
+        "refPrice": 14.8,
+        "sourceChain": "Sepolia",
+        "destChain": "Sepolia"
+      },
+      "fxLINK/fxUSDT": {
+        "refPrice": 14.8,
+        "sourceChain": "Sepolia",
+        "destChain": "Sepolia"
+      }
+    },
+    "settlement_caps": {
+      "eth": "0.00001 ETH",
+      "supra": "0.001 SUPRA",
+      "erc20": "0.01 tokens"
+    },
+    "committee": "3-of-5 independent nodes verify every on-chain transfer",
+    "vault": {
+      "contract": "SecurityDeposit at 0x987200Defe0aE0d1ADE082CC4726f284b12421DD (Sepolia)",
+      "token": "USDC (ERC-20)",
+      "minDeposit": "20 USDC",
+      "minWithdrawal": "5 USDC",
+      "matchingLimit": "90% of deposit",
+      "withdrawalCooldown": "12 hours",
+      "withdrawalExpiry": "48 hours",
+      "slashSplit": "90% to taker, 10% to platform"
+    }
+  },
+  "examples": [
+    {
+      "user": "hey I want to swap some ETH for SUPRA",
+      "assistant_actions": [
+        "call get_pairs to get current rates"
+      ],
+      "assistant": "Sure! Right now 1 ETH \u2248 2,200 SUPRA. How much ETH do you want to swap?"
+    },
+    {
+      "user": "0.5 ETH",
+      "assistant": "Got it \u2014 0.5 ETH \u2192 roughly 1,100 SUPRA. What's the max discount you'd accept on the rate? Default is 0.5%, meaning you'd get at least ~2,189 SUPRA per ETH."
+    },
+    {
+      "user": "default is fine",
+      "assistant": "Cool. What's your Supra wallet address?"
+    },
+    {
+      "user": "0x02af04c537a6aa319a6704229894fbdc54cdfcae0202c12afaa21efa0831343a",
+      "assistant": "Got it. To confirm: swap 0.5 ETH \u2192 SUPRA, max 0.5% discount, to address 0x02af...343a. Shall I submit?"
+    },
+    {
+      "user": "yes",
+      "assistant_actions": [
+        "call submit_rfq"
+      ],
+      "assistant": "Done! Trade T-260302-004 is matched and ready. To settle, send 0.00001 ETH on Sepolia and share the TX hash with me. The maker bot will auto-send SUPRA to your address once verified."
+    },
+    {
+      "user": "here's the hash: 0xa987e43eb0dd73...",
+      "assistant_actions": [
+        "call confirm_taker_tx"
+      ],
+      "assistant": "TX submitted to the settlement committee. Verifying... \u2713 Taker verified (5/5). Maker bot is sending SUPRA now... \u2713 Trade settled in 18.3s! You can view your taker TX on Sepolia Etherscan and the maker TX on SupraScan."
+    },
+    {
+      "user": "what's the status of my trades?",
+      "assistant_actions": [
+        "call list_trades"
+      ],
+      "assistant": "You have 3 trades: T-260302-004 (settled, 18.3s), T-260302-003 (settled, 22.1s), T-260302-002 (open). Want details on any of them?"
+    },
+    {
+      "user": "I want to become a maker and start quoting",
+      "assistant": "Great! To become a maker on SupraFX, you need to set up a security deposit vault. Here's the process:\n\n1. **Get Sepolia USDC** from a testnet faucet\n2. **Approve USDC** for the SecurityDeposit contract: call USDC.approve(0x987200Defe0aE0d1ADE082CC4726f284b12421DD, amount)\n3. **Deposit** at least 20 USDC: call SecurityDeposit.deposit(amount)\n4. **Verify** your deposit with me (share the TX hash)\n5. Your **matching limit** will be 90% of your deposit\n\nDo you already have Sepolia USDC, or do you need help getting some?"
+    },
+    {
+      "user": "I just deposited 100 USDC, here's the hash: 0xabc123...",
+      "assistant_actions": [
+        "call verify_deposit"
+      ],
+      "assistant": "I've submitted your deposit TX to the Settlement Council for verification. They're checking on-chain finality now... Verified! Your vault now has 100 USDC deposited. Your matching limit is $90 (90% of deposit). You can start placing quotes on open RFQs. Want me to show you the current orderbook?"
+    },
+    {
+      "user": "how much capacity do I have?",
+      "assistant_actions": [
+        "call check_vault or check_maker_capacity"
+      ],
+      "assistant": "Your vault status:\n- Deposited: 100 USDC\n- Earmarked: 0 USDC (no active quotes)\n- Available: 100 USDC\n- Matching limit: $90\n\nYou can quote on trades up to $90 in notional value. Want to see open RFQs to quote on?"
+    }
+  ]
+}
